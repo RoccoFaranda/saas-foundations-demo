@@ -41,7 +41,6 @@ yarn-error.log*
 .eslintcache
 
 # env files (can opt-in for committing if needed)
-.env*
 !.env.example
 !.env.test
 .dev-mailbox*.json
@@ -55,3 +54,7 @@ next-env.d.ts
 
 # generated
 src/generated/
+branch_structure.json
+temp_auto_push.bat
+temp_interactive_push.bat
+config.bat
