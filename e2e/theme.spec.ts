@@ -1,6 +1,40 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 const PUBLIC_THEME_TOGGLE_TEST_ID = "theme-toggle-desktop";
+
+async function dismissConsentBanner(page: Page) {
+  const runtimeResponse = await page.request.get("/api/consent");
+  expect(runtimeResponse.ok()).toBe(true);
+  const { hasNonEssentialServices } = (await runtimeResponse.json()) as {
+    hasNonEssentialServices: boolean;
+  };
+  expect(typeof hasNonEssentialServices).toBe("boolean");
+
+  const bannerTitle = page.getByText("Cookie choices", { exact: true });
+  if (hasNonEssentialServices) {
+    await expect(bannerTitle).toBeVisible();
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/consent") && response.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Reject all", exact: true }).click();
+    expect((await saveResponse).ok()).toBe(true);
+  }
+
+  await expect(bannerTitle).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("style", /--consent-banner-offset/);
+  await page.mouse.move(0, 0);
+}
+
+async function expectPageScreenshot(page: Page, name: string) {
+  await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
+  await expect(page).toHaveScreenshot(name, {
+    animations: "disabled",
+    caret: "hide",
+    fullPage: false,
+    maxDiffPixelRatio: 0.015,
+  });
+}
 
 test.describe("Theme toggle", () => {
   test("switches to dark theme and adds dark class to html", async ({ page }) => {
@@ -90,21 +124,13 @@ test.describe("Theme toggle", () => {
     await expect(themeToggle).toBeVisible();
     await expect(page.locator("main")).toBeVisible();
 
+    await dismissConsentBanner(page);
+
     await themeToggle.selectOption("light");
-    await expect(page).toHaveScreenshot("home-light.png", {
-      animations: "disabled",
-      caret: "hide",
-      fullPage: false,
-      maxDiffPixelRatio: 0.015,
-    });
+    await expectPageScreenshot(page, "home-light.png");
 
     await themeToggle.selectOption("dark");
-    await expect(page).toHaveScreenshot("home-dark.png", {
-      animations: "disabled",
-      caret: "hide",
-      fullPage: false,
-      maxDiffPixelRatio: 0.015,
-    });
+    await expectPageScreenshot(page, "home-dark.png");
   });
 
   test("demo page visual baselines remain stable in light and dark @visual @visual-demo", async ({
@@ -117,21 +143,13 @@ test.describe("Theme toggle", () => {
     await expect(page.locator("main")).toBeVisible();
     await expect(page.getByTestId("items-table")).toBeVisible();
 
+    await dismissConsentBanner(page);
+
     await themeToggle.selectOption("light");
-    await expect(page).toHaveScreenshot("demo-light.png", {
-      animations: "disabled",
-      caret: "hide",
-      fullPage: false,
-      maxDiffPixelRatio: 0.015,
-    });
+    await expectPageScreenshot(page, "demo-light.png");
 
     await themeToggle.selectOption("dark");
-    await expect(page).toHaveScreenshot("demo-dark.png", {
-      animations: "disabled",
-      caret: "hide",
-      fullPage: false,
-      maxDiffPixelRatio: 0.015,
-    });
+    await expectPageScreenshot(page, "demo-dark.png");
   });
 
   test("technical page visual baselines remain stable in light and dark @visual @visual-technical", async ({
@@ -146,20 +164,12 @@ test.describe("Theme toggle", () => {
       page.getByRole("heading", { level: 1, name: "Proof for the boring parts that matter." })
     ).toBeVisible();
 
+    await dismissConsentBanner(page);
+
     await themeToggle.selectOption("light");
-    await expect(page).toHaveScreenshot("technical-light.png", {
-      animations: "disabled",
-      caret: "hide",
-      fullPage: false,
-      maxDiffPixelRatio: 0.015,
-    });
+    await expectPageScreenshot(page, "technical-light.png");
 
     await themeToggle.selectOption("dark");
-    await expect(page).toHaveScreenshot("technical-dark.png", {
-      animations: "disabled",
-      caret: "hide",
-      fullPage: false,
-      maxDiffPixelRatio: 0.015,
-    });
+    await expectPageScreenshot(page, "technical-dark.png");
   });
 });
