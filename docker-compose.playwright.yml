@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: docker/playwright/Dockerfile
       args:
-        NODE_VERSION: "24.12.0"
+        NODE_VERSION: "24.24.0"
     working_dir: /work
     environment:
       SKIP_DOCKER_CHECK: "1"
@@ -22,7 +22,7 @@ services:
       - >
         set -euo pipefail &&
         corepack enable &&
-        corepack prepare pnpm@10.27.0 --activate &&
+        corepack prepare pnpm@10.34.10 --activate &&
         pnpm config set store-dir /pnpm-store &&
         pnpm install --frozen-lockfile &&
         pnpm db:generate &&

@@ -78,6 +78,8 @@ export default function DevMailboxClient() {
   }, []);
 
   useEffect(() => {
+    // Load external mailbox data on mount; the initial loading/error state already matches.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadMessages(false);
   }, [loadMessages]);
 

@@ -13,8 +13,8 @@ SaaS Foundations Demo is a public-facing reference implementation of common SaaS
 
 ## Commands
 
-- Runtime: Node `24.12.0`
-- Package manager: pnpm `10.27.0`
+- Runtime: Node `24.24.0`
+- Package manager: pnpm `10.34.10`
 - Dev server: `pnpm dev`
 - Format check: `pnpm format:check`
 - Lint: `pnpm lint`

@@ -76,6 +76,7 @@ export function ConsentProvider({ initialConsentState, children }: ConsentProvid
   const syncFetchInFlightRef = useRef(false);
   const syncFetchQueuedRef = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const consentId = consentState?.consentId;
 
   useEffect(() => {
     return () => {
@@ -251,7 +252,7 @@ export function ConsentProvider({ initialConsentState, children }: ConsentProvid
             source,
             categories,
             gpcHonored: source === "gpc",
-            consentId: consentState?.consentId,
+            consentId,
           });
         setConsentState(resolvedState);
         broadcastConsentUpdated();
@@ -284,7 +285,7 @@ export function ConsentProvider({ initialConsentState, children }: ConsentProvid
           source,
           categories,
           gpcHonored: source === "gpc",
-          consentId: consentState?.consentId,
+          consentId,
         });
         setConsentState(fallbackState);
         return true;
@@ -292,7 +293,7 @@ export function ConsentProvider({ initialConsentState, children }: ConsentProvid
         setIsSaving(false);
       }
     },
-    [applyRetryAt, broadcastConsentUpdated, consentState?.consentId, parseConsentPayloadState]
+    [applyRetryAt, broadcastConsentUpdated, consentId, parseConsentPayloadState]
   );
 
   useEffect(() => {
@@ -359,6 +360,7 @@ export function ConsentProvider({ initialConsentState, children }: ConsentProvid
     };
   }, [handleExternalSyncSignal]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Synchronize browser-only GPC during hydration and disable optional consent immediately. */
   useEffect(() => {
     if (typeof navigator === "undefined") {
       return;
@@ -392,6 +394,7 @@ export function ConsentProvider({ initialConsentState, children }: ConsentProvid
     setConsentState(nextState);
     void persistConsent("gpc", categories);
   }, [consentState, persistConsent]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const hasConsentForCategory = useCallback(
     (category: ConsentCategory) => {

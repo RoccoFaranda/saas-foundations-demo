@@ -1,6 +1,10 @@
 packages:
   - .
 
+# Prisma 7.10.1 pins Effect below its security fix. Remove when Prisma includes it.
+overrides:
+  "@prisma/config@7.10.1>effect": "3.22.1"
+
 ignoredBuiltDependencies:
   - esbuild
   - sharp

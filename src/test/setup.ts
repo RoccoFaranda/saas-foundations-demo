@@ -1,5 +1,5 @@
 import { config } from "dotenv";
-import "@testing-library/jest-dom";
+import "@testing-library/jest-dom/vitest";
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
 import { vi, beforeEach } from "vitest";

@@ -66,11 +66,6 @@ export function ExportCsvButton({
       return;
     }
 
-    if (rateLimitSecondsRemaining <= 0) {
-      setRateLimitSecondsRemaining(null);
-      return;
-    }
-
     const timer = window.setTimeout(() => {
       setRateLimitSecondsRemaining((current) => {
         if (current === null || current <= 1) {
