@@ -33,7 +33,8 @@ function parseMailbox(raw: string): StoredEmailMessage[] {
 
 async function readMailbox(): Promise<StoredEmailMessage[]> {
   try {
-    const raw = await readFile(mailboxPath, "utf8");
+    // This file is created at runtime for local/test email delivery, never bundled.
+    const raw = await readFile(/* turbopackIgnore: true */ mailboxPath, "utf8");
     return parseMailbox(raw);
   } catch (error) {
     if (hasErrorCode(error, "ENOENT")) {

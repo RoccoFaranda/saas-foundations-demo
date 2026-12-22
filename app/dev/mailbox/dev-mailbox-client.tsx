@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 
 type DevMailboxMessage = {
@@ -18,6 +18,21 @@ type DevMailboxResponse = {
 };
 
 const LOAD_ERROR = "Unable to load mailbox messages. Please try again.";
+
+async function fetchMessages(signal?: AbortSignal): Promise<DevMailboxMessage[]> {
+  const response = await fetch("/api/dev/mailbox", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error("Mailbox request failed.");
+  }
+
+  const payload = (await response.json()) as Partial<DevMailboxResponse>;
+  return Array.isArray(payload.messages) ? payload.messages : [];
+}
 
 const DEV_MAILBOX_EMAIL_THEME_OVERRIDES = `
 .mailbox-force-light .email-bg { background-color: #f1f5f9 !important; }
@@ -49,37 +64,39 @@ export default function DevMailboxClient() {
 
   const previewThemeClass = resolvedTheme === "dark" ? "mailbox-force-dark" : "mailbox-force-light";
 
-  const loadMessages = useCallback(async (isManualRefresh: boolean) => {
-    if (isManualRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setMessages(null);
-    }
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void fetchMessages(controller.signal).then(
+      (nextMessages) => {
+        if (!controller.signal.aborted) {
+          setMessages(nextMessages);
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) {
+          setError(LOAD_ERROR);
+          setMessages([]);
+        }
+      }
+    );
+
+    return () => controller.abort();
+  }, []);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
     setError(null);
 
     try {
-      const response = await fetch("/api/dev/mailbox", {
-        method: "GET",
-        cache: "no-store",
-      });
-
-      if (!response.ok) {
-        throw new Error("Mailbox request failed.");
-      }
-
-      const payload = (await response.json()) as Partial<DevMailboxResponse>;
-      setMessages(Array.isArray(payload.messages) ? payload.messages : []);
+      setMessages(await fetchMessages());
     } catch {
       setError(LOAD_ERROR);
       setMessages([]);
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
-
-  useEffect(() => {
-    void loadMessages(false);
-  }, [loadMessages]);
+  };
 
   if (messages === null) {
     return <div className="state-info p-4">Loading messages...</div>;
@@ -91,7 +108,7 @@ export default function DevMailboxClient() {
       <div className="flex items-center justify-end">
         <button
           type="button"
-          onClick={() => void loadMessages(true)}
+          onClick={() => void handleRefresh()}
           disabled={isRefreshing}
           className="btn-secondary btn-sm"
         >

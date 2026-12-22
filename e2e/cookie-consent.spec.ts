@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createConsentState, serializeConsentStateForCookie } from "@/src/lib/consent/state";
 
 async function hasNonEssentialServicesEnabled(page: Page): Promise<boolean> {
   const response = await page.request.get("/api/consent");
@@ -277,6 +278,85 @@ test.describe("Cookie consent", () => {
     await expect(secondTab.getByText("Cookie choices")).toHaveCount(0);
 
     await context.close();
+  });
+
+  test("browser GPC overrides a saved opt-in before persistence finishes and survives reload", async ({
+    page,
+  }) => {
+    const initialState = createConsentState({
+      source: "banner_accept_all",
+      categories: { functional: true, analytics: true, marketing: true },
+    });
+    await page.context().addCookies([
+      {
+        name: "sf_consent",
+        value: serializeConsentStateForCookie(initialState),
+        url: "http://localhost:3001",
+      },
+    ]);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "globalPrivacyControl", { configurable: true, value: true });
+    });
+    const browserErrors: string[] = [];
+    page.on("pageerror", (error) => browserErrors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        browserErrors.push(message.text());
+      }
+    });
+
+    let releaseGpc!: () => void;
+    const persistGate = new Promise<void>((resolve) => {
+      releaseGpc = resolve;
+    });
+    let gpcRequests = 0;
+    await page.route("**/api/consent", async (route) => {
+      if (route.request().method() === "POST") {
+        gpcRequests++;
+        await persistGate;
+      }
+      await route.continue();
+    });
+    const consentResponsePromise = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/consent") && response.request().method() === "POST"
+    );
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Cookie Preferences" }).click();
+    await expect(page.getByText(/Global Privacy Control \(GPC\) was detected/)).toBeVisible();
+    for (const category of ["Functional", "Analytics", "Marketing"]) {
+      await expect(page.getByLabel(`${category} cookies`)).not.toBeChecked();
+      await expect(page.getByLabel(`${category} cookies`)).toBeDisabled();
+    }
+    await expect(page.getByRole("button", { name: "Save preferences" })).toBeDisabled();
+    await expect(page.getByText("Cookie choices", { exact: true })).toHaveCount(0);
+
+    releaseGpc();
+    const consentResponse = await consentResponsePromise;
+    expect(consentResponse.status()).toBe(200);
+    expect(consentResponse.request().postDataJSON()).toMatchObject({
+      source: "gpc",
+      categories: { functional: false, analytics: false, marketing: false },
+    });
+    await expect(page.getByRole("button", { name: "Save preferences" })).toBeEnabled();
+    const cookie = (await page.context().cookies()).find((item) => item.name === "sf_consent");
+    expect(cookie).toBeDefined();
+    expect(parseConsentCookie(cookie!.value)).toMatchObject({
+      consentId: initialState.consentId,
+      source: "gpc",
+      gpcHonored: true,
+      categories: { necessary: true, functional: false, analytics: false, marketing: false },
+    });
+
+    await page.reload();
+    await page.getByRole("button", { name: "Cookie Preferences" }).click();
+    await expect(page.getByText(/Global Privacy Control \(GPC\) was detected/)).toBeVisible();
+    await expect(page.getByLabel("Analytics cookies")).not.toBeChecked();
+    await expect(page.getByLabel("Analytics cookies")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save preferences" })).toBeEnabled();
+    expect(gpcRequests).toBe(1);
+    expect(browserErrors).toEqual([]);
   });
 
   test("GPC header forces optional categories off", async ({ page }) => {

@@ -10,6 +10,7 @@ node_modules/
 
 # Test outputs
 coverage/
+.vitest/
 playwright-report/
 test-results/
 blob-report/

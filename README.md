@@ -82,8 +82,8 @@ If you are evaluating the repository, start here:
 
 ### Prerequisites
 
-- Node.js 24.12.0 (see `.nvmrc`)
-- pnpm 10.27.0 (see `packageManager` in `package.json`)
+- Node.js 24.24.0 (see `.nvmrc`)
+- pnpm 10.34.10 (see `packageManager` in `package.json`)
 - Docker and Docker Compose (for local Postgres)
 
 Use Volta or Corepack to install the pinned pnpm version. With Corepack:
